@@ -2073,7 +2073,8 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
       if (!x.ok || !x.j.access_token) {
         if (x.j && /banned/i.test(x.j.msg || x.j.error_description || '')) throw new Error('Conta bloqueada. Fale com a DEPLAN.');
         // Senha trocada no DataGeo depois da virada: o servidor confere lá e, se bater, passa a valer aqui.
-        if (!jaTentouDatageo && senha.length >= 8) {
+        // Senha curta = a inicial do DataGeo depois de um reinício lá; o servidor confere e volta a temporária aqui.
+        if (!jaTentouDatageo) {
           return api('entrarComDatageo', matricula, senha).then(function (bateu) {
             if (bateu) return autenticar(matricula, senha, true);
             throw new Error('Matrícula ou senha incorreta.');
