@@ -76,6 +76,11 @@
   .form-analise textarea { width: 100%; padding: 8px; border: 1px solid var(--borda); border-radius: 6px; font: inherit; }
   .analise details.outras { margin-top: 12px; }
   .analise details.outras summary { cursor: pointer; font-weight: 600; }
+  .validacao { display: block; margin-top: 6px; font-size: 13px; }
+  .validacao.validada b { color: #2e7d32; } .validacao.devolvida b { color: #b45309; } .validacao.pendente { color: #666; }
+  .validacao .obs { display: block; white-space: pre-wrap; }
+  .validar { margin-top: 6px; } .validar textarea { width: 100%; padding: 6px; border: 1px solid var(--borda); border-radius: 6px; font: inherit; }
+  .validar .botoes { display: flex; gap: 8px; margin-top: 4px; }
   .leitura { border-left: 3px solid var(--borda); padding: 6px 10px; margin: 8px 0; font-size: 13px; }
   .leitura .quem { margin-bottom: 4px; }
   .leitura .resp-obj { display: flex; gap: 8px; justify-content: space-between; border-bottom: 1px dotted var(--borda); padding: 2px 0; }
@@ -3086,12 +3091,40 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
       if (!v) return;
       caixa.appendChild(el('div', { class: q.tipo === 'objetiva' ? 'resp-obj' : 'resp-desc' }, [el('span', { class: 'q', text: q.texto }), el('span', { class: 'v', text: v })]));
     });
+    var sit = el('div', {}, [situacaoValidacao(x.validacao)]);
+    caixa.appendChild(sit);
+    if (an.pode_validar && x.matricula !== an.eu) caixa.appendChild(controlesValidacao(x, sit));
     return caixa;
+  }
+
+  // Validação da análise pela DEPLAN ou pela gestão: validada, devolvida (com observação opcional) ou pendente.
+  function situacaoValidacao(v) {
+    if (!v) return el('span', { class: 'validacao pendente', text: 'Validação: pendente' });
+    var quando = new Date(v.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    return el('span', { class: 'validacao ' + v.situacao }, [
+      el('b', { text: v.situacao === 'validada' ? '✓ Validada' : '↩ Devolvida' }), ' por ' + v.nome + ' · ' + quando,
+      v.obs ? el('span', { class: 'obs', text: 'Observações: ' + v.obs }) : null]);
+  }
+
+  function controlesValidacao(x, sit) {
+    var obs = el('textarea', { rows: '2', maxlength: '1000', placeholder: 'Observações (opcional)' });
+    obs.value = (x.validacao && x.validacao.obs) || '';
+    function enviar(situacao, botao) {
+      botao.disabled = true;
+      api('validarAnalise', estado.token, x.arranjo_id, x.matricula, situacao, obs.value).then(function (r) {
+        x.validacao = r.validacao; sit.innerHTML = ''; sit.appendChild(situacaoValidacao(r.validacao));
+        avisar(situacao === 'validada' ? 'Análise validada.' : 'Análise devolvida.');
+      }).catch(erroSessao).then(function () { botao.disabled = false; });
+    }
+    var bv = el('button', { class: 'primario', text: 'Validar' }), bd = el('button', { text: 'Devolver' });
+    bv.addEventListener('click', function () { enviar('validada', bv); });
+    bd.addEventListener('click', function () { enviar('devolvida', bd); });
+    return el('div', { class: 'validar' }, [obs, el('div', { class: 'botoes' }, [bv, bd])]);
   }
 
   function formAnalise(a, an, minha) {
     var resp = Object.assign({}, (minha && minha.respostas) || {});
-    var f = el('div', { class: 'form-analise' }, [el('h4', { text: 'Sua análise' })]);
+    var f = el('div', { class: 'form-analise' }, [el('h4', { text: 'Sua análise' }), minha ? situacaoValidacao(minha.validacao) : null]);
     an.perguntas.forEach(function (q, i) {
       var id = 'q_' + a.id + '_' + q.codigo;
       if (q.tipo === 'objetiva') {
