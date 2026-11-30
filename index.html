@@ -3069,8 +3069,8 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     if (an.pode_analisar) c.appendChild(formAnalise(a, an, minha));
     var outras = doArranjo.filter(function (x) { return !an.pode_analisar || x.matricula !== an.eu; });
     if (outras.length || !an.pode_analisar) {
-      var det = el('details', { class: 'outras' }, [el('summary', { text: (an.pode_analisar ? 'Análises de outros assessores' : 'Análises dos assessores') + ' (' + outras.length + ')' })]);
-      det.open = !an.pode_analisar; // a DEPLAN e a gestão abrem a tela para ler: já vem aberta
+      var det = el('details', { class: 'outras' }, [el('summary', { text: (!an.pode_analisar ? 'Análises dos assessores' : estado.perfil === 'assessor' ? 'Análises de outros assessores' : 'Análises dos assessores') + ' (' + outras.length + ')' })]);
+      det.open = estado.perfil !== 'assessor'; // a DEPLAN e a gestão abrem a tela para ler: já vem aberta
       if (!outras.length) det.appendChild(el('p', { class: 'dica', text: 'Nenhum assessor analisou este arranjo ainda.' }));
       outras.forEach(function (x) { det.appendChild(leituraAnalise(x, an)); });
       c.appendChild(det);
