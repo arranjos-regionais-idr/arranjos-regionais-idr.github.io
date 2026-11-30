@@ -3048,12 +3048,32 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
       el('button', { class: 'primario', text: estado.perfil === 'assessor' ? '← Painel das áreas' : '← Painel estadual', onclick: voltarDaAnalise }),
       nomes.length ? seletorRegionais(nomes, 'Outra regional', abrirAnalise) : null,
       el('button', { text: 'Atualizar', onclick: function () { abrirAnalise(p.regional); } }),
+      an.perguntas_avaliacao ? el('button', { text: 'Avaliação e recomendações ↓', onclick: function () { $('blocoAvaliacao').scrollIntoView({ behavior: 'smooth' }); } }) : null,
       el('span', { class: 'estado', text: 'Regional ' + p.regional + ' · ' + (r.concluido ? 'concluída, pronta para análise' : 'ainda em montagem')
         + ' · ' + p.arranjos.length + ' arranjo(s)' + (an.pode_analisar ? ' · você analisou ' + minhas.length : ' · ' + an.analises.length + ' análise(s)') })
     ]));
     if (!r.concluido) t.appendChild(el('div', { class: 'aviso' }, ['A regional ainda não concluiu a montagem: os arranjos podem mudar depois da sua análise.']));
     if (!p.arranjos.length) t.appendChild(el('div', { class: 'bloco' }, [el('p', { text: 'Esta regional ainda não tem arranjos.' })]));
     p.arranjos.forEach(function (a) { t.appendChild(cartaoAnalise(a, p, an)); });
+    if (an.perguntas_avaliacao) t.appendChild(blocoAvaliacao(p, an));
+  }
+
+  // Avaliação e recomendações sobre o conjunto de arranjos da regional: assessores, chefes estaduais e DEPLAN,
+  // cada um com a sua; inclui a sugestão de novos arranjos.
+  function blocoAvaliacao(p, an) {
+    var b = el('div', { class: 'bloco analise', id: 'blocoAvaliacao' }, [
+      el('h3', { text: 'Avaliação e recomendações: conjunto de arranjos da regional ' + p.regional }),
+      el('p', { class: 'desc', text: 'Depois de ver os arranjos, faça um arrazoado do conjunto: o que cobre bem, o que falta, o que recomenda à regional e, se for o caso, que novos arranjos sugere.' })]);
+    var minha = an.avaliacoes.filter(function (x) { return x.matricula === an.eu; })[0];
+    if (an.pode_avaliar) b.appendChild(formRespostas(an.perguntas_avaliacao, minha, 'av_', 'Sua avaliação', 'Salvar avaliação', null,
+      function (resp) { return api('salvarAvaliacao', estado.token, p.regional, resp); }));
+    var outras = an.avaliacoes.filter(function (x) { return x.matricula !== an.eu; });
+    var det = el('details', { class: 'outras' }, [el('summary', { text: 'Avaliações de assessores e chefes (' + outras.length + ')' })]);
+    det.open = !an.pode_analisar;
+    if (!outras.length) det.appendChild(el('p', { class: 'dica', text: 'Ninguém mais avaliou o conjunto desta regional ainda.' }));
+    outras.forEach(function (x) { det.appendChild(leituraRespostas(x, an.perguntas_avaliacao)); });
+    b.appendChild(det);
+    return b;
   }
 
   function linhaInfo(rotulo, lista) {
@@ -3083,14 +3103,19 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     return c;
   }
 
-  function leituraAnalise(x, an) {
+  function leituraRespostas(x, perguntas) {
     var quando = x.atualizado_em ? new Date(x.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
     var caixa = el('div', { class: 'leitura' }, [el('div', { class: 'quem' }, [el('b', { text: x.nome }), (x.area ? ' · ' + x.area : '') + (quando ? ' · ' + quando : '')])]);
-    an.perguntas.forEach(function (q) {
+    perguntas.forEach(function (q) {
       var v = (x.respostas || {})[q.codigo];
       if (!v) return;
       caixa.appendChild(el('div', { class: q.tipo === 'objetiva' ? 'resp-obj' : 'resp-desc' }, [el('span', { class: 'q', text: q.texto }), el('span', { class: 'v', text: v })]));
     });
+    return caixa;
+  }
+
+  function leituraAnalise(x, an) {
+    var caixa = leituraRespostas(x, an.perguntas);
     var sit = el('div', {}, [situacaoValidacao(x.validacao)]);
     caixa.appendChild(sit);
     if (an.pode_validar && x.matricula !== an.eu) caixa.appendChild(controlesValidacao(x, sit));
@@ -3123,10 +3148,16 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
   }
 
   function formAnalise(a, an, minha) {
+    return formRespostas(an.perguntas, minha, 'q_' + a.id + '_', 'Sua análise', 'Salvar análise', minha ? situacaoValidacao(minha.validacao) : null,
+      function (resp) { return api('salvarAnalise', estado.token, a.id, resp); });
+  }
+
+  // Formulário de perguntas objetivas e descritivas; salvar(resp) grava e devolve { atualizado_em, vazia }.
+  function formRespostas(perguntas, minha, prefixo, titulo, rotuloBotao, extra, salvar) {
     var resp = Object.assign({}, (minha && minha.respostas) || {});
-    var f = el('div', { class: 'form-analise' }, [el('h4', { text: 'Sua análise' }), minha ? situacaoValidacao(minha.validacao) : null]);
-    an.perguntas.forEach(function (q, i) {
-      var id = 'q_' + a.id + '_' + q.codigo;
+    var f = el('div', { class: 'form-analise' }, [el('h4', { text: titulo }), extra]);
+    perguntas.forEach(function (q) {
+      var id = prefixo + q.codigo;
       if (q.tipo === 'objetiva') {
         var grupo = el('fieldset', { class: 'obj' + (q.codigo === 'parecer' ? ' parecer' : '') }, [el('legend', { text: q.texto })]);
         q.opcoes.forEach(function (o, j) {
@@ -3137,21 +3168,21 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
         });
         f.appendChild(grupo);
       } else {
-        var ta = el('textarea', { id: id, maxlength: '2000', rows: '3' });
+        var ta = el('textarea', { id: id, maxlength: String(q.limite || 2000), rows: q.limite ? '6' : '3' });
         ta.value = resp[q.codigo] || '';
         ta.addEventListener('input', function () { resp[q.codigo] = ta.value; marcar(); });
         f.appendChild(el('div', { class: 'campo' }, [el('label', { for: id, text: q.texto }), ta]));
       }
     });
     var st = el('span', { class: 'dica', text: minha ? 'Salva em ' + new Date(minha.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Ainda não salva' });
-    var btn = el('button', { class: 'primario', text: 'Salvar análise' });
+    var btn = el('button', { class: 'primario', text: rotuloBotao });
     function marcar() { st.textContent = 'Alterações não salvas'; estado.pendentes = 1; }
     btn.addEventListener('click', function () {
       btn.disabled = true; st.textContent = 'Salvando…';
-      api('salvarAnalise', estado.token, a.id, resp).then(function (r) {
+      salvar(resp).then(function (r) {
         estado.pendentes = 0;
-        st.textContent = r.vazia ? 'Análise apagada (sem respostas)' : 'Salva em ' + new Date(r.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-        avisar(r.vazia ? 'Análise apagada.' : 'Análise salva.');
+        st.textContent = r.vazia ? 'Apagada (sem respostas)' : 'Salva em ' + new Date(r.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+        avisar(r.vazia ? 'Apagada.' : 'Salva.');
       }).catch(function (e) { st.textContent = 'Erro ao salvar'; erroSessao(e); }).then(function () { btn.disabled = false; });
     });
     f.appendChild(el('div', { class: 'rodape-card' }, [st, btn]));
