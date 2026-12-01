@@ -3074,11 +3074,12 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     var minha = an.avaliacoes.filter(function (x) { return x.matricula === an.eu; })[0];
     var outras = an.avaliacoes.filter(function (x) { return x.matricula !== an.eu; });
     var cons = an.consolidacao;
-    if (cons) consolidacaoDoChefe(b, p, an, cons, outras);
-    var extra = cons && outras.length ? el('button', { text: 'Trazer os textos dos assessores para os campos vazios', onclick: function () { trazerTextos(an.perguntas_avaliacao, outras); } }) : null;
+    var daEquipe = cons ? outras.filter(function (x) { return (cons.equipe || []).indexOf(x.matricula) >= 0; }) : [];
+    if (cons) consolidacaoDoChefe(b, p, an, cons, daEquipe);
+    var extra = cons && daEquipe.length ? el('button', { text: 'Trazer os textos da equipe para os campos vazios', onclick: function () { trazerTextos(an.perguntas_avaliacao, daEquipe); } }) : null;
     if (an.pode_avaliar) b.appendChild(formRespostas(an.perguntas_avaliacao, minha, 'av_', cons ? 'Avaliação consolidada do departamento' : 'Sua avaliação', 'Salvar avaliação', extra,
       function (resp) { return api('salvarAvaliacao', estado.token, p.regional, resp); }));
-    var det = el('details', { class: 'outras' }, [el('summary', { text: (cons ? 'Avaliações dos seus assessores (' : 'Avaliações de assessores e chefes (') + outras.length + ')' })]);
+    var det = el('details', { class: 'outras' }, [el('summary', { text: (cons && daEquipe.length === outras.length ? 'Avaliações da sua equipe (' : 'Avaliações de assessores e chefes (') + outras.length + ')' })]);
     det.open = !an.pode_analisar || !!cons;
     if (!outras.length) det.appendChild(el('p', { class: 'dica', text: 'Ninguém mais avaliou o conjunto desta regional ainda.' }));
     outras.forEach(function (x) { det.appendChild(leituraRespostas(x, an.perguntas_avaliacao)); });
@@ -3089,10 +3090,10 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
   // Chefe de departamento: troca o texto do bloco e mostra quem já avaliou, a contagem da cobertura e quem falta.
   function consolidacaoDoChefe(b, p, an, cons, outras) {
     b.querySelector('h3').textContent = 'Consolidação do ' + cons.departamento + ': regional ' + p.regional;
-    b.querySelector('.desc').textContent = 'Aqui aparecem só as avaliações dos assessores que você chefia (pela tabela de chefia do SisPont). Leia-as e registre a avaliação consolidada do departamento sobre o conjunto de arranjos da regional.';
+    b.querySelector('.desc').textContent = 'A consolidação considera os servidores que você chefia (pela tabela de chefia do SisPont). Leia as avaliações deles e registre a avaliação consolidada do departamento sobre o conjunto de arranjos da regional.';
     var cont = {}; outras.forEach(function (x) { var v = (x.respostas || {}).cobertura; if (v) cont[v] = (cont[v] || 0) + 1; });
     var cob = an.perguntas_avaliacao[0].opcoes.filter(function (o) { return cont[o]; }).map(function (o) { return o + ': ' + cont[o]; });
-    b.appendChild(linhaInfo('Assessores que já avaliaram', outras.map(function (x) { return x.nome; })));
+    b.appendChild(linhaInfo('Da sua equipe, já avaliaram', outras.map(function (x) { return x.nome; })));
     if (cob.length) b.appendChild(linhaInfo('Cobertura das demandas, na visão deles', cob));
     b.appendChild(linhaInfo('Ainda não avaliaram', cons.pendentes));
   }
@@ -3155,7 +3156,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     var caixa = leituraRespostas(x, an.perguntas);
     var sit = el('div', {}, [situacaoValidacao(x.validacao)]);
     caixa.appendChild(sit);
-    if (an.pode_validar && x.matricula !== an.eu) caixa.appendChild(controlesValidacao(x, sit));
+    if (an.pode_validar && x.matricula !== an.eu && (an.nao_valida || []).indexOf(x.matricula) < 0) caixa.appendChild(controlesValidacao(x, sit));
     return caixa;
   }
 
