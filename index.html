@@ -120,6 +120,11 @@
   main { overflow: auto; padding: 16px; min-height: 0; }
   .barra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
   .barra .estado { margin-left: auto; color: var(--suave); font-size: 13px; }
+  /* Barra da análise presa no topo ao rolar, com a regional atual em destaque. */
+  main:has(.barra.fixa) { overflow: visible; }
+  .barra.fixa { position: sticky; top: var(--cab, 0px); z-index: 10; background: var(--fundo); padding: 8px 0; border-bottom: 1px solid var(--borda); }
+  #blocoAvaliacao { scroll-margin-top: calc(var(--cab, 0px) + 70px); }
+  .barra .reg-atual { background: var(--verde-claro); color: var(--verde); border: 2px solid var(--verde-2); border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: 15px; }
   .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; align-items: start; }
   .arranjo { background: var(--branco); border: 2px solid var(--borda); border-radius: 10px; padding: 12px; }
   .arranjo.ativo { border-color: var(--verde); box-shadow: 0 0 0 3px var(--verde-claro); }
@@ -206,7 +211,8 @@
 
   /* Modo rio (front animado em pixel art). O botão "Visual" no cabeçalho volta ao clássico. */
   body:not(.modo-rio) .so-rio { display: none !important; }
-  header { position: relative; z-index: 2; }
+  /* Cabeçalho fixo em todas as telas; --cab (altura medida no JS) desloca o que também fica preso no topo. */
+  header { position: sticky; top: 0; z-index: 30; }
   header .logo-px { width: calc(48px * var(--nit, 1)); height: calc(37px * var(--nit, 1)); image-rendering: pixelated; background: #fff; border-radius: 6px; padding: 2px; box-sizing: content-box; }
   #fundoEntrada { position: fixed; left: 0; top: 0; z-index: 0; image-rendering: pixelated; }
   .cartao-entrada { position: relative; z-index: 1; }
@@ -223,11 +229,11 @@
   .modo-rio .bancada { display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; gap: 12px; align-items: start; }
   .modo-rio .col-arranjo { display: block; min-width: 0; }
   .modo-rio .grade { display: block; }
-  .modo-rio .arranjo, .modo-rio .vazio-geral { border: 3px solid #1c1424; border-radius: 6px; box-shadow: none; scroll-margin-top: calc(var(--palco, 0px) + 8px); }
+  .modo-rio .arranjo, .modo-rio .vazio-geral { border: 3px solid #1c1424; border-radius: 6px; box-shadow: none; scroll-margin-top: calc(var(--cab, 0px) + var(--palco, 0px) + 8px); }
   .modo-rio .vazio-geral { border-style: dashed; padding: 20px; text-align: left; }
   .modo-rio .vazio-geral ol { margin: 8px 0 0; padding-left: 20px; }
   .modo-rio .vazio-geral li { margin: 4px 0; }
-  .modo-rio aside { display: flex; border: 3px solid #1c1424; border-radius: 6px; overflow: hidden; max-height: 70vh; min-height: 200px; scroll-margin-top: calc(var(--palco, 0px) + 8px); }
+  .modo-rio aside { display: flex; border: 3px solid #1c1424; border-radius: 6px; overflow: hidden; max-height: 70vh; min-height: 200px; scroll-margin-top: calc(var(--cab, 0px) + var(--palco, 0px) + 8px); }
   .modo-rio .paleta { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
   .modo-rio .paleta h4, .modo-rio .paleta details.grupo, .modo-rio .paleta .dica { flex-basis: 100%; }
   .modo-rio .paleta h4 { margin: 2px 4px; }
@@ -242,8 +248,8 @@
   .modo-rio #caixaMetas.fechada .cab { border-radius: 3px; }
   .modo-rio #telaMontagem.com-metas .grade { padding-bottom: 0; }
   @media (min-width: 801px) and (min-height: 560px) {
-    .modo-rio #rio { position: sticky; top: 0; z-index: 5; }
-    .modo-rio aside { position: sticky; top: calc(var(--palco, 0px) + 8px); max-height: max(200px, calc(100vh - var(--palco, 0px) - 20px)); }
+    .modo-rio #rio { position: sticky; top: var(--cab, 0px); z-index: 5; }
+    .modo-rio aside { position: sticky; top: calc(var(--cab, 0px) + var(--palco, 0px) + 8px); max-height: max(200px, calc(100vh - var(--cab, 0px) - var(--palco, 0px) - 20px)); }
   }
   .modo-rio .peca canvas { width: calc(48px * var(--nit, 1)); height: calc(48px * var(--nit, 1)); image-rendering: pixelated; flex: none; }
   .modo-rio .peca canvas.eq { width: calc(24px * var(--nit, 1)); height: calc(36px * var(--nit, 1)); }
@@ -3044,12 +3050,13 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     var r = p.resumo[0];
     var minhas = an.analises.filter(function (x) { return x.matricula === an.eu; });
     var nomes = estado.regionaisLista || [];
-    t.appendChild(el('div', { class: 'barra' }, [
+    t.appendChild(el('div', { class: 'barra fixa' }, [
       el('button', { class: 'primario', text: estado.perfil === 'assessor' ? '← Painel das áreas' : '← Painel estadual', onclick: voltarDaAnalise }),
+      el('span', { class: 'reg-atual', text: 'Regional ' + p.regional }),
       nomes.length ? seletorRegionais(nomes, 'Outra regional', abrirAnalise) : null,
       el('button', { text: 'Atualizar', onclick: function () { abrirAnalise(p.regional); } }),
       an.perguntas_avaliacao ? el('button', { text: 'Avaliação e recomendações ↓', onclick: function () { $('blocoAvaliacao').scrollIntoView({ behavior: 'smooth' }); } }) : null,
-      el('span', { class: 'estado', text: 'Regional ' + p.regional + ' · ' + (r.concluido ? 'concluída, pronta para análise' : 'ainda em montagem')
+      el('span', { class: 'estado', text: (r.concluido ? 'concluída, pronta para análise' : 'ainda em montagem')
         + ' · ' + p.arranjos.length + ' arranjo(s)' + (an.pode_analisar ? ' · você analisou ' + minhas.length : ' · ' + an.analises.length + ' análise(s)') })
     ]));
     if (!r.concluido) t.appendChild(el('div', { class: 'aviso' }, ['A regional ainda não concluiu a montagem: os arranjos podem mudar depois da sua análise.']));
@@ -3309,6 +3316,10 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
   var tRedim, largRio = 0;
   function reajustarCena() { clearTimeout(tRedim); tRedim = setTimeout(function () { if (RIO.ligado() && estado.dados && !$('telaMontagem').classList.contains('oculto')) desenharCenaRio(); }, 200); }
   window.addEventListener('resize', reajustarCena);
+  var cab = document.querySelector('header');
+  function medirCab() { document.documentElement.style.setProperty('--cab', cab.offsetHeight + 'px'); }
+  medirCab(); window.addEventListener('resize', medirCab);
+  if (window.ResizeObserver) new ResizeObserver(medirCab).observe(cab);
   if (window.ResizeObserver) new ResizeObserver(function () { var w = $('rio').clientWidth; if (w && w !== largRio) { largRio = w; reajustarCena(); } }).observe($('rio'));
   $('btnNovo').addEventListener('click', novo);
   $('cabMetas').addEventListener('click', function () { estado.metasFechada = !estado.metasFechada; desenharMetas(); });
