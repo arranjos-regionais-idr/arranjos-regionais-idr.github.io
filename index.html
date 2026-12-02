@@ -133,7 +133,6 @@
   .arranjo input.nome { flex: 1; font-size: 16px; font-weight: 600; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; }
   .arranjo input.nome:hover, .arranjo input.nome:focus { border-color: var(--borda); }
   .arranjo textarea { width: 100%; resize: vertical; min-height: 38px; border: 1px solid var(--borda); border-radius: 6px; padding: 6px; margin: 6px 0; }
-  .arranjo .psh { font-size: 13px; color: var(--suave); display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
   .zona { border: 1px dashed var(--borda); border-radius: 8px; padding: 6px; margin-top: 8px; min-height: 40px; }
   .zona .titulo { font-size: 12px; font-weight: 600; color: var(--suave); display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
   .zona .titulo button { font-size: 11px; padding: 1px 6px; }
@@ -2144,14 +2143,14 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
 
   function entrarCom(s) {
     estado.token = s.token; estado.perfil = s.perfil; estado.regional = s.regional; estado.matricula = s.matricula;
-    estado.podeAdministrar = s.pode_administrar !== false; // DEPLAN; a Diretoria e os chefes de departamento só consultam
+    estado.podeAdministrar = s.perfil === 'deplan' && s.pode_administrar !== false; // DEPLAN; a Diretoria e os chefes de departamento só consultam
     if (s.senha === 'vencida') { sair(); $('erroEntrada').textContent = 'A senha inicial venceu (vale 15 dias). Peça à DEPLAN para liberar de novo.'; return; }
     if (s.senha === 'trocar') { mostrar('telaEntrada'); formEntrada('senha'); $('btnSair').classList.remove('oculto'); $('inpNova').focus(); return; }
     if (s.perfil === 'sem_acesso') { sair(); $('erroEntrada').textContent = 'Seu acesso ainda não foi liberado. Fale com a DEPLAN.'; return; }
     formEntrada('entrada');
     var quem = s.nome ? ' · ' + s.nome : '';
     if (s.perfil === 'deplan') { $('cabRegional').textContent = (estado.podeAdministrar ? 'DEPLAN' : 'Gestão') + ' · painel estadual' + quem; carregarPainel(); return; }
-    if (s.perfil === 'assessor') { $('cabRegional').textContent = 'Assessores estaduais · painel das áreas' + quem; carregarAreas(); return; }
+    if (s.perfil === 'assessor') { $('cabRegional').textContent = 'Assessores estaduais · painel estadual' + quem; carregarPainel(); return; }
     $('cabRegional').textContent = 'Regional ' + s.regional + quem;
     sinal('Carregando…');
     api('carregarRegional', s.token).then(mostrarMontagem).catch(erroSessao);
@@ -2192,7 +2191,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
 
   function sair() {
     try { sessionStorage.removeItem('arranjos_sessao'); } catch (e) { /* ok */ }
-    estado.token = null; estado.ativo = null; estado.dados = null; estado.abertos = {}; estado.painel = null; estado.areasTela = null; $('cabRegional').textContent = ''; sinal('');
+    estado.token = null; estado.ativo = null; estado.dados = null; estado.abertos = {}; estado.painel = null; $('cabRegional').textContent = ''; sinal('');
     $('avisoPrazo').classList.add('oculto');
     formEntrada('entrada');
     mostrar('telaEntrada');
@@ -2317,7 +2316,6 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
       m.vinculos.forEach(function (v) {
         var vale = function (c) { return v.codigo === '*' || v.codigo === c; };
         if (v.tipo === 'qualquer' && temBase) anotar('arranjo com cadeia ou área e municípios');
-        else if (v.tipo === 'psh' && a.psh) anotar('integra o PSH');
         else if (v.tipo === 'publico') a.itens.publico.forEach(function (c) { if (vale(c)) anotar(nomeDe('publico', c)); });
         else if (['projeto', 'cadeia', 'transversal'].indexOf(v.tipo) >= 0) a.itens.projeto.forEach(function (c) {
           var tipoItem = itemDe('projeto', c).tipo || 'cadeia';
@@ -2439,11 +2437,8 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     var desc = el('textarea', { placeholder: 'Descrição curta (opcional)', maxlength: '1000', 'aria-label': 'Descrição' });
     desc.value = a.descricao || ''; desc.disabled = travado;
     desc.addEventListener('input', function () { a.descricao = desc.value; agendar(a); });
-    var psh = el('input', { type: 'checkbox' }); psh.checked = !!a.psh; psh.disabled = travado;
-    psh.addEventListener('change', function () { a.psh = psh.checked; agendar(a); desenharMetas(); });
     c.appendChild(el('div', { class: 'topo' }, [nome]));
     c.appendChild(desc);
-    c.appendChild(el('label', { class: 'psh' }, [psh, 'Integra o Programa Segurança Hídrica (PSH) — detalhamento futuro']));
     ZONAS_CARTAO.forEach(function (z) { c.appendChild(zona(a, z, travado)); });
     var falta = faltaDe(a);
     c.appendChild(el('div', { class: 'passos' }, [el('span', { text: RIO.ligado() ? 'Para ir ao rio:' : 'Arranjo completo com:' })].concat(
@@ -2599,7 +2594,6 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     RIO.definir(RIO.ligado() ? 'classico' : 'rio'); botaoModo();
     if (estado.dados && !$('telaMontagem').classList.contains('oculto')) desenharTudo();
     if (estado.painel && !$('telaPainel').classList.contains('oculto')) desenharPainel(estado.painel);
-    else if (estado.areasTela && !$('telaPainel').classList.contains('oculto')) desenharTelaAreas(estado.areasTela);
   }
 
   function marcarAtivo() {
@@ -2630,7 +2624,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     if (!String(a.nome || '').trim()) { sinal('Dê um nome ao arranjo para salvar.'); return; }
     if (a._salvando) { a._denovo = true; return; }
     a._salvando = true; estado.pendentes++; sinal('Salvando…');
-    var envio = { id: a.id || '', nome: a.nome, descricao: a.descricao, psh: !!a.psh, itens: a.itens, metas: a.metas || {} };
+    var envio = { id: a.id || '', nome: a.nome, descricao: a.descricao, itens: a.itens, metas: a.metas || {} };
     api('salvarArranjo', estado.token, envio).then(function (r) {
       a.id = r.id; a.atualizado_em = r.atualizado_em;
       var s = document.querySelector('[data-status="' + a.id + '"]') || (a._tmp && document.querySelector('[data-status="' + a._tmp + '"]'));
@@ -2644,7 +2638,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
   }
 
   function novo() {
-    var a = { id: '', _tmp: 'tmp' + Date.now(), nome: 'Novo arranjo', descricao: '', psh: false, itens: { projeto: [], publico: [], municipio: [], tecnico: [], parceiro: [] }, metas: {} };
+    var a = { id: '', _tmp: 'tmp' + Date.now(), nome: 'Novo arranjo', descricao: '', itens: { projeto: [], publico: [], municipio: [], tecnico: [], parceiro: [] }, metas: {} };
     estado.dados.arranjos.unshift(a); TRILHA.sfx('nova');
     estado.ativo = a;
     desenharTudo();
@@ -2865,7 +2859,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     if (!reg && p.areas) t.appendChild(blocoAreas(p.areas, p.resumo.length));
 
     var ta = el('table');
-    ta.appendChild(el('tr', {}, (reg ? [] : ['Regional']).concat(['Arranjo', 'Cadeias Produtivas', 'Áreas Transversais', 'Público', 'Municípios', 'Equipe', 'Parceiros', 'PSH', 'Metas assumidas', 'Metas atendidas']).map(function (h) { return el('th', { text: h }); })));
+    ta.appendChild(el('tr', {}, (reg ? [] : ['Regional']).concat(['Arranjo', 'Cadeias Produtivas', 'Áreas Transversais', 'Público', 'Municípios', 'Equipe', 'Parceiros', 'Metas assumidas', 'Metas atendidas']).map(function (h) { return el('th', { text: h }); })));
     p.arranjos.forEach(function (a) {
       ta.appendChild(el('tr', {}, [
         reg ? null : el('td', { text: a.regional }), el('td', { text: a.nome }),
@@ -2873,7 +2867,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
         el('td', { text: a.publicos.join(', ') }),
         el('td', { text: a.municipios.length + ': ' + a.municipios.join(', ') }),
         el('td', { text: a.tecnicos + (a.tecnicos_nomes && a.tecnicos_nomes.length ? ': ' + a.tecnicos_nomes.join(', ') : '') }),
-        el('td', { text: (a.parceiros || []).join(', ') }), el('td', { text: a.psh ? 'sim' : '' }),
+        el('td', { text: (a.parceiros || []).join(', ') }),
         el('td', { text: inds.filter(function (i) { return (a.metas_institucionais || {})[i.codigo]; }).map(function (i) { return i.nome + ': ' + Number(a.metas_institucionais[i.codigo]).toLocaleString('pt-BR'); }).join('; ') }),
         el('td', { text: (a.metas || []).map(function (m) { return m.fonte + ' · ' + m.titulo; }).join('; ') })
       ]));
@@ -2908,7 +2902,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     if (!p.arranjos.length) t.appendChild(el('div', { class: 'bloco' }, [el('p', { text: 'A regional ainda não tem arranjos.' })]));
     var inds = {}; (p.indicadores_meta || []).forEach(function (i) { inds[i.codigo] = i.nome; });
     p.arranjos.forEach(function (a) {
-      var c = el('div', { class: 'bloco analise' }, [el('h3', { text: a.nome + (a.psh ? ' · PSH' : '') })]);
+      var c = el('div', { class: 'bloco analise' }, [el('h3', { text: a.nome })]);
       if (a.descricao) c.appendChild(el('p', { class: 'desc', text: a.descricao }));
       var metasInst = Object.keys(a.metas_institucionais || {}).filter(function (k) { return Number(a.metas_institucionais[k]); })
         .map(function (k) { return (inds[k] || k) + ': ' + fmtNum(a.metas_institucionais[k]); });
@@ -2920,28 +2914,6 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
   }
 
   // ---------- painel das cadeias e áreas (assessores estaduais; também no painel da DEPLAN) ----------
-  function carregarAreas() {
-    sinal('Carregando…');
-    api('carregarPainelAreas', estado.token).then(function (d) { sinal(''); mostrar('telaPainel'); desenharTelaAreas(d); }).catch(erroSessao);
-  }
-
-  function desenharTelaAreas(d) {
-    var t = $('telaPainel'); t.innerHTML = ''; estado.areasTela = d;
-    // O assessor recebe só as suas cadeias e áreas: a lista de regionais fica com as que têm arranjos delas.
-    var comArranjo = {};
-    d.areas.forEach(function (a) { a.por_regional.forEach(function (x) { if (x.arranjos || !d.so_meus_assuntos) comArranjo[x.regional] = true; }); });
-    estado.regionaisLista = Object.keys(comArranjo).sort(function (a, b) { return a.localeCompare(b); });
-    t.appendChild(el('div', { class: 'barra' }, [
-      estado.perfil === 'assessor' && estado.regionaisLista.length ? seletorRegionais(estado.regionaisLista, 'Analisar os arranjos de uma regional', abrirAnalise) : null,
-      el('button', { text: 'Atualizar', onclick: carregarAreas }),
-      el('span', { class: 'estado', text: d.estado.aceitando ? 'Regionais montando os arranjos: os números mudam até o fim do prazo' : 'Prazo encerrado' })
-    ]));
-    var nReg = (d.areas[0] && d.areas[0].por_regional.length) || 0;
-    if (d.so_meus_assuntos) t.appendChild(el('div', { class: 'aviso' }, [d.areas.length
-      ? 'Você vê os arranjos que têm ' + d.areas.map(function (a) { return a.nome; }).join(', ') + '. A correspondência entre assessores e cadeias ou áreas é mantida pela DEPLAN.'
-      : 'Nenhuma cadeia ou área foi atribuída a você ainda. Fale com a DEPLAN.']));
-    t.appendChild(blocoAreas(d.areas, nReg));
-  }
 
   // Visão geral de todas as cadeias e áreas e o detalhe da escolhida: regionais, equipes, integrações.
   function blocoAreas(areas, nReg) {
@@ -3041,7 +3013,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     }).catch(erroSessao);
   }
 
-  function voltarDaAnalise() { if (!semAnalisePendente()) return; if (estado.perfil === 'assessor') carregarAreas(); else carregarPainel(); }
+  function voltarDaAnalise() { if (!semAnalisePendente()) return; carregarPainel(); }
 
   function desenharAnalise(p, an) {
     var t = $('telaPainel'); t.innerHTML = ''; estado.analiseTela = { p: p, an: an };
@@ -3049,7 +3021,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     var minhas = an.analises.filter(function (x) { return x.matricula === an.eu; });
     var nomes = estado.regionaisLista || [];
     t.appendChild(el('div', { class: 'barra fixa' }, [
-      el('button', { class: 'primario', text: estado.perfil === 'assessor' ? '← Painel das áreas' : '← Painel estadual', onclick: voltarDaAnalise }),
+      el('button', { class: 'primario', text: '← Painel estadual', onclick: voltarDaAnalise }),
       el('span', { class: 'reg-atual', text: 'Regional ' + p.regional }),
       nomes.length ? seletorRegionais(nomes, 'Outra regional', abrirAnalise) : null,
       el('button', { text: 'Atualizar', onclick: function () { abrirAnalise(p.regional); } }),
@@ -3116,14 +3088,20 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     return el('div', { class: 'info' }, [el('b', { text: rotulo + (lista.length ? ' (' + lista.length + ')' : '') + ': ' }), lista.length ? lista.join('; ') : '—']);
   }
 
+  // Equipe do arranjo por nível (estadual, regional, local); a local leva o município.
+  function equipeDoNivel(a, nivel) {
+    return (a.equipe || []).filter(function (e) { return e.nivel === nivel; })
+      .map(function (e) { return e.nome + (nivel === 'local' && e.municipio ? ' (' + e.municipio + ')' : ''); });
+  }
+
   function cartaoAnalise(a, p, an) {
     var c = el('div', { class: 'bloco analise' });
-    c.appendChild(el('h3', { text: a.nome + (a.psh ? ' · PSH' : '') }));
+    c.appendChild(el('h3', { text: a.nome }));
     if (a.descricao) c.appendChild(el('p', { class: 'desc', text: a.descricao }));
     var inds = {}; (p.indicadores_meta || []).forEach(function (i) { inds[i.codigo] = i.nome; });
     var metasInst = Object.keys(a.metas_institucionais || {}).map(function (k) { return (inds[k] || k) + ': ' + fmtNum(a.metas_institucionais[k]); });
     [['Cadeias produtivas', a.cadeias], ['Áreas transversais', a.transversais], ['Público', a.publicos], ['Municípios', a.municipios],
-     ['Equipe', a.tecnicos_nomes || []], ['Parceiros', a.parceiros], ['Metas institucionais assumidas', metasInst],
+     ['Equipe estadual', equipeDoNivel(a, 'estadual')], ['Equipe regional', equipeDoNivel(a, 'regional')], ['Equipe local', equipeDoNivel(a, 'local')], ['Parceiros', a.parceiros], ['Metas institucionais assumidas', metasInst],
      ['Metas do PPA e ODS atendidas', (a.metas || []).map(function (m) { return m.titulo; })]].forEach(function (l) { c.appendChild(linhaInfo(l[0], l[1])); });
     var doArranjo = an.analises.filter(function (x) { return String(x.arranjo_id) === String(a.id); });
     var minha = doArranjo.filter(function (x) { return x.matricula === an.eu; })[0];
