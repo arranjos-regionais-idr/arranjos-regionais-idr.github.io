@@ -2773,7 +2773,6 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     ]).forEach(function (k) { kpis.appendChild(el('div', { class: 'kpi' }, [el('b', { text: String(k[0]) }), el('span', { text: k[1] })])); });
     t.appendChild(kpis);
     if (!reg && p.analises) t.appendChild(blocoVisaoGeral(p));
-    if (!reg) t.appendChild(blocoPropostas());
     if (RIO.ligado()) {
       var rioReg = el('details', { class: 'bloco', open: '' }, [el('summary', {}, [el('b', { text: reg ? 'O rio da regional' : 'O rio das regionais' }), reg ? ' · ilustrativo: cada canoa é um arranjo; as que estão na margem ainda estão incompletas' : ' · ilustrativo: cada braço é uma regional e cada canoa um arranjo; os números que valem são os desta página']), RIO.painel(p)]);
       t.appendChild(rioReg);
@@ -2941,7 +2940,6 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
     if (d.so_meus_assuntos) t.appendChild(el('div', { class: 'aviso' }, [d.areas.length
       ? 'Você vê os arranjos que têm ' + d.areas.map(function (a) { return a.nome; }).join(', ') + '. A correspondência entre assessores e cadeias ou áreas é mantida pela DEPLAN.'
       : 'Nenhuma cadeia ou área foi atribuída a você ainda. Fale com a DEPLAN.']));
-    if (estado.perfil === 'assessor') t.appendChild(blocoPropostas());
     t.appendChild(blocoAreas(d.areas, nReg));
   }
 
@@ -3256,67 +3254,6 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
       el('h3', { text: 'Visão geral: montagem pelas regionais e análise pelos assessores' }),
       el('p', { class: 'dica', text: concl + ' de ' + p.resumo.length + ' regionais concluídas · ' + tot.analisados + ' de ' + tot.arranjos + ' arranjos com análise · ' + tot.analises + ' análise(s) no total' }),
       tab
-    ]);
-  }
-
-  // Propostas de arranjo: o assessor estadual aponta a necessidade de um arranjo numa regional (a regional monta).
-  // A DEPLAN e a gestão veem todas e exportam. O bloco carrega sozinho, depois do resto da tela.
-  function blocoPropostas() {
-    var b = el('div', { class: 'bloco' }, [el('h3', { text: 'Propostas de arranjo' }), el('p', { class: 'dica', text: 'Carregando…' })]);
-    api('carregarPropostas', estado.token).then(function (d) { desenharPropostas(b, d, null); }).catch(function (e) { b.lastChild.textContent = e.message; });
-    return b;
-  }
-
-  function desenharPropostas(b, d, editando) {
-    b.innerHTML = '';
-    b.appendChild(el('h3', { text: d.pode_propor ? 'Propor um arranjo' : 'Propostas de arranjo dos assessores (' + d.propostas.length + ')' }));
-    b.appendChild(el('p', { class: 'dica', text: d.pode_propor
-      ? 'Aponte a necessidade de um arranjo que a regional ainda não montou e explique por quê. A DEPLAN recebe a proposta; quem monta o arranjo continua sendo a regional.'
-      : 'Arranjos que os assessores estaduais apontam como necessários. As regionais ainda não veem estas propostas.' }));
-    if (d.pode_propor) b.appendChild(formProposta(b, d, editando));
-    if (!d.pode_propor && d.propostas.length) b.appendChild(el('div', { class: 'barra' }, [el('button', { text: 'Exportar propostas (CSV)', onclick: function () { baixarCsv(d.csv, 'propostas-arranjos-2027.csv'); } })]));
-    if (d.pode_propor && d.propostas.length) b.appendChild(el('h4', { text: 'Suas propostas (' + d.propostas.length + ')' }));
-    if (!d.propostas.length && !d.pode_propor) b.appendChild(el('p', { class: 'dica', text: 'Nenhuma proposta ainda.' }));
-    d.propostas.forEach(function (x) {
-      var c = el('div', { class: 'bloco analise' }, [
-        el('h3', { text: (x.nome || 'Arranjo sem nome sugerido') + ' · ' + x.regional }),
-        el('p', { class: 'info', text: [x.assunto_nome,
-          d.pode_propor ? '' : x.nome_assessor + (x.area ? ' (' + x.area + ')' : ''),
-          'atualizada em ' + new Date(x.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })].filter(Boolean).join(' · ') }),
-        el('p', { class: 'info', text: x.justificativa })
-      ]);
-      if (d.pode_propor) c.appendChild(el('div', { class: 'rodape-card' }, [el('span'), el('span', { class: 'acoes' }, [
-        el('button', { text: 'Editar', onclick: function () { desenharPropostas(b, d, x); b.scrollIntoView(); } }),
-        el('button', { text: 'Excluir', onclick: function () {
-          if (!confirm('Excluir esta proposta?')) return;
-          api('excluirProposta', estado.token, x.id).then(function () { avisar('Proposta excluída.'); recarregar(b); }).catch(erroSessao);
-        } })])]));
-      b.appendChild(c);
-    });
-  }
-
-  function recarregar(b) { api('carregarPropostas', estado.token).then(function (d) { desenharPropostas(b, d, null); }).catch(erroSessao); }
-
-  function formProposta(b, d, x) {
-    x = x || {};
-    var reg = el('select', { id: 'propReg' }, [el('option', { value: '', text: 'Escolha a regional…' })].concat(d.regionais.map(function (n) { return el('option', { value: n, text: n }); })));
-    var ass = el('select', { id: 'propAss' }, [el('option', { value: '', text: d.assuntos.length ? 'Escolha…' : 'Nenhuma atribuída a você' })].concat(d.assuntos.map(function (a) { return el('option', { value: a.codigo, text: a.nome }); })));
-    var nome = el('input', { id: 'propNome', maxlength: '150', placeholder: 'Ex.: Fruticultura no Vale do Ribeira' });
-    var just = el('textarea', { id: 'propJust', maxlength: '3000', rows: '4', placeholder: 'Por que a regional precisa deste arranjo? Demanda, municípios, público, oportunidade.' });
-    reg.value = x.regional || ''; ass.value = x.assunto || ''; nome.value = x.nome || ''; just.value = x.justificativa || '';
-    var btn = el('button', { class: 'primario', text: x.id ? 'Salvar alterações' : 'Enviar proposta' });
-    btn.addEventListener('click', function () {
-      btn.disabled = true;
-      api('salvarProposta', estado.token, x.id || '', { regional: reg.value, assunto: ass.value, nome: nome.value, justificativa: just.value })
-        .then(function () { avisar('Proposta salva.'); recarregar(b); })
-        .catch(function (e) { avisar(e.message, true); btn.disabled = false; });
-    });
-    return el('div', { class: 'form-analise' }, [
-      el('div', { class: 'campo' }, [el('label', { for: 'propReg', text: 'Regional' }), reg]),
-      el('div', { class: 'campo' }, [el('label', { for: 'propAss', text: 'Cadeia ou área (opcional)' }), ass]),
-      el('div', { class: 'campo' }, [el('label', { for: 'propNome', text: 'Nome sugerido para o arranjo (opcional)' }), nome]),
-      el('div', { class: 'campo' }, [el('label', { for: 'propJust', text: 'Justificativa' }), just]),
-      el('div', { class: 'rodape-card' }, [x.id ? el('button', { text: 'Cancelar edição', onclick: function () { desenharPropostas(b, d, null); } }) : el('span'), btn])
     ]);
   }
 
