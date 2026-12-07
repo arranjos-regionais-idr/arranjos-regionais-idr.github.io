@@ -932,13 +932,6 @@ window.RIO = (function () {
       s.rEll(15, 24, 7.5, 5, -.3, OL); s.rEll(30, 22, 7.5, 5, .2, OL); s.rEll(15, 24, 6.5, 4, -.3, T.crm); s.rEll(30, 22, 6.5, 4, .2, T.wht);
       const lag = [[13, 37], [17, 38], [21, 38], [25, 37], [29, 36]]; lag.forEach(([x, y]) => s.ell(x, y, 3.6, 3.6, OL)); s.ell(33, 35, 3, 3, OL); lag.forEach(([x, y]) => { s.sEll(x, y, 2.6, 2.6, T.wht); s.rect(x + 2, y - 1, 1, 3, T.wht[0]); }); s.ell(33, 35, 2, 2, T.brn[1]);
     }],
-    11100: ['Mala de viagem e chapéu de palha', s => {
-      s.rect(11, 12, 10, 2, T.brn[0]); s.rect(11, 12, 2, 6, T.brn[0]); s.rect(19, 12, 2, 6, T.brn[0]);
-      s.sRect(5, 18, 38, 27, T.lea); s.rect(12, 19, 3, 25, T.brn[0]); s.rect(33, 19, 3, 25, T.brn[0]); s.rect(12, 26, 3, 3, T.yel[1]); s.rect(33, 26, 3, 3, T.yel[1]);
-      [[5, 18], [40, 18], [5, 42], [40, 42]].forEach(([x, y]) => s.rect(x, y, 3, 3, T.yel[0]));
-      s.sRect(18, 24, 9, 7, T.blu); s.sEll(27, 37, 4, 4, T.yel); s.sRect(17, 34, 6, 5, T.grn);
-      s.sEll(34, 11, 6, 5.5, T.yel); s.rect(28, 13, 13, 2, T.red[1]); s.sEll(34, 17, 12, 3, T.yel);
-    }],
     _: ['Caixote de mantimentos', s => {
       s.sEll(15, 17, 8, 7, T.jute); s.sEll(32, 17, 8, 7, T.grn);
       s.sRect(4, 22, 40, 23, T.wood); s.rect(5, 29, 38, 1, T.wood[0]); s.rect(5, 37, 38, 1, T.wood[0]); s.rect(9, 23, 1, 21, T.wood[0]); s.rect(38, 23, 1, 21, T.wood[0]);
@@ -1006,6 +999,20 @@ window.RIO = (function () {
       s.poly([[10, 8], [38, 8], [38, 23.5], [24, 41], [10, 23.5]], T.blu[1]);
       s.poly([[10, 8], [24, 8], [24, 41], [10, 23.5]], T.blu[2]);
       s.sRect(20, 13, 8, 22, T.wht); s.sRect(13, 20, 22, 8, T.wht);
+    }],
+    11100: ['Mala de viagem e chapéu de palha', s => {
+      s.rect(11, 12, 10, 2, T.brn[0]); s.rect(11, 12, 2, 6, T.brn[0]); s.rect(19, 12, 2, 6, T.brn[0]);
+      s.sRect(5, 18, 38, 27, T.lea); s.rect(12, 19, 3, 25, T.brn[0]); s.rect(33, 19, 3, 25, T.brn[0]); s.rect(12, 26, 3, 3, T.yel[1]); s.rect(33, 26, 3, 3, T.yel[1]);
+      [[5, 18], [40, 18], [5, 42], [40, 42]].forEach(([x, y]) => s.rect(x, y, 3, 3, T.yel[0]));
+      s.sRect(18, 24, 9, 7, T.blu); s.sEll(27, 37, 4, 4, T.yel); s.sRect(17, 34, 6, 5, T.grn);
+      s.sEll(34, 11, 6, 5.5, T.yel); s.rect(28, 13, 13, 2, T.red[1]); s.sEll(34, 17, 12, 3, T.yel);
+    }],
+    14730: ['Balança do mercado', s => {
+      s.sRect(13, 40, 22, 5, T.wood); s.sRect(22, 13, 4, 28, T.mtl); s.sEll(24, 10, 3.5, 3.5, T.yel);
+      s.sRect(5, 14, 38, 3, T.mtl);
+      s.line(8, 17, 4, 29, T.mtl[0]); s.line(8, 17, 13, 29, T.mtl[0]); s.line(40, 17, 35, 29, T.mtl[0]); s.line(40, 17, 44, 29, T.mtl[0]);
+      s.sEll(8, 25, 4, 3.5, T.grn); s.sEll(40, 25, 3.5, 3.5, T.yel);
+      s.poly([[2, 29], [15, 29], [13, 34], [4, 34]], T.mtl[1]); s.poly([[33, 29], [46, 29], [44, 34], [35, 34]], T.mtl[1]);
     }],
     10002: ['Megafone', s => {
       s.sRect(16, 26, 5, 16, T.red); s.sRect(5, 20, 8, 8, T.red);
