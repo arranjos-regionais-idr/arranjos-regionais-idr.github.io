@@ -1001,6 +1001,12 @@ window.RIO = (function () {
       s.sRect(8, 21, 24, 23, T.grn); s.rect(8, 21, 24, 2, T.grn[2]); s.rect(8, 42, 24, 2, T.grn[0]);
       [[45, 20], [41, 23], [46, 26]].forEach(([x, y]) => s.sEll(x, y, 1.3, 1.7, T.blu));
     }],
+    14720: ['Escudo da sanidade', s => {
+      s.poly([[7, 5], [41, 5], [41, 24], [24, 45], [7, 24]], T.blu[0]);
+      s.poly([[10, 8], [38, 8], [38, 23.5], [24, 41], [10, 23.5]], T.blu[1]);
+      s.poly([[10, 8], [24, 8], [24, 41], [10, 23.5]], T.blu[2]);
+      s.sRect(20, 13, 8, 22, T.wht); s.sRect(13, 20, 22, 8, T.wht);
+    }],
     10002: ['Megafone', s => {
       s.sRect(16, 26, 5, 16, T.red); s.sRect(5, 20, 8, 8, T.red);
       for (let x = 12; x <= 39; x++) { const u = (x - 12) / 27, r = 3 + u * 2 + u * u * 13, cy = 24 - u * 4; for (let y = Math.round(cy - r); y <= cy + r; y++) s.set(x, y, y < cy - r / 3 ? T.yel[2] : y > cy + r / 3 ? T.yel[0] : T.yel[1]); }
