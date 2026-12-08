@@ -166,6 +166,7 @@
   .kpi { background: var(--branco); border: 1px solid var(--borda); border-radius: 10px; padding: 12px; }
   .kpi b { display: block; font-size: 24px; }
   .kpi span { color: var(--suave); font-size: 12px; }
+  .kpi.completo { background: var(--verde-claro); border-color: var(--verde-2); }
   .areas .campo-area { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 12px; font-weight: 600; }
   .areas .campo-area select { max-width: 100%; min-width: 240px; }
   .areas h4 { margin: 16px 0 6px; }
@@ -2750,6 +2751,27 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
       [r.concluido ? 'Concluída' : r.arranjos ? 'Em montagem' : 'Não iniciada', 'situação da regional']];
   }
 
+  // Painel estadual: card com quantos arranjos quem entrou (assessor ou equipe da DEPLAN) já analisou, do total.
+  // A contagem vem das análises de cada regional; o card só aparece para quem pode analisar.
+  function kpiMinhasAnalises(kpis, r) {
+    var regs = r.filter(function (x) { return x.arranjos > 0; });
+    var total = regs.reduce(function (s, x) { return s + x.arranjos; }, 0);
+    if (!regs.length) return;
+    var num = el('b', { text: '… / ' + total });
+    var card = el('div', { class: 'kpi oculto', title: 'Arranjos que você já analisou, de todos os arranjos montados pelas regionais' }, [num, el('span', { text: 'arranjos analisados por você' })]);
+    kpis.insertBefore(card, kpis.firstChild);
+    var painel = estado.painel;
+    Promise.all(regs.map(function (x) { return api('carregarAnalises', estado.token, x.regional); })).then(function (lista) {
+      if (estado.painel !== painel || !lista.some(function (an) { return an.pode_analisar; })) { card.remove(); return; }
+      var feitos = {};
+      lista.forEach(function (an) { an.analises.forEach(function (a) { if (a.matricula === an.eu) feitos[a.arranjo_id] = 1; }); });
+      var n = Object.keys(feitos).length;
+      num.textContent = n + ' / ' + total;
+      card.classList.remove('oculto');
+      if (total && n >= total) card.classList.add('completo');
+    }).catch(function () { card.remove(); });
+  }
+
   function desenharPainel(p) {
     var t = $('telaPainel'); t.innerHTML = ''; estado.painel = p;
     var reg = !!p.regional;
@@ -2779,6 +2801,7 @@ document.body.classList.toggle('modo-rio', RIO.ligado());
      [soma('tecnicos_repetidos'), 'técnicos em mais de um arranjo']
     ]).forEach(function (k) { kpis.appendChild(el('div', { class: 'kpi' }, [el('b', { text: String(k[0]) }), el('span', { text: k[1] })])); });
     t.appendChild(kpis);
+    if (!reg) kpiMinhasAnalises(kpis, r);
     if (!reg && p.analises) t.appendChild(blocoVisaoGeral(p));
     if (RIO.ligado()) {
       var rioReg = el('details', { class: 'bloco', open: '' }, [el('summary', {}, [el('b', { text: reg ? 'O rio da regional' : 'O rio das regionais' }), reg ? ' · ilustrativo: cada canoa é um arranjo; as que estão na margem ainda estão incompletas' : ' · ilustrativo: cada braço é uma regional e cada canoa um arranjo; os números que valem são os desta página']), RIO.painel(p)]);
